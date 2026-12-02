@@ -1,0 +1,2455 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: rooms
+    description: Room catalogue and booking availability
+  - name: reservations
+    description: Room reservation requests
+  - name: course-enrollments
+    description: Course enrollment and ProxyPay checkout
+  - name: auth
+    description: Signed-in user profile
+  - name: newsletter
+    description: Newsletter signup operations
+  - name: admin
+    description: Academy administration
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /rooms:
+    get:
+      operationId: listRooms
+      tags: [rooms]
+      summary: List rooms available for booking
+      responses:
+        "200":
+          description: Available rooms and booking terms
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomList"
+  /rooms/{roomId}/photos:
+    get:
+      operationId: listRoomPhotos
+      tags: [rooms]
+      summary: List active gallery photos for a room
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/RoomId"
+      responses:
+        "200":
+          description: Room gallery photos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomGalleryPhotoList"
+        "404":
+          description: Room not found
+  /courses:
+    get:
+      operationId: listPublishedCourses
+      tags: [course-enrollments]
+      summary: List publicly visible courses
+      responses:
+        "200":
+          description: Published courses available to the public
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCourseList"
+  /admin/access:
+    get:
+      operationId: getAdminAccess
+      tags: [admin]
+      summary: Check the signed-in user's Academy administration access
+      responses:
+        "200":
+          description: Current account access
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccess"
+        "401":
+          description: Sign-in required
+  /admin/overview:
+    get:
+      operationId: getAdminOverview
+      tags: [admin]
+      summary: Get administration dashboard counts
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOverview"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+  /admin/courses:
+    get:
+      operationId: listAdminCourses
+      tags: [admin]
+      summary: List all courses, including unpublished courses
+      responses:
+        "200":
+          description: Course catalogue for administrators
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCourseList"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+    post:
+      operationId: createAdminCourse
+      tags: [admin]
+      summary: Create a course
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminCourseCreateInput"
+      responses:
+        "201":
+          description: Course created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCourse"
+        "400":
+          description: Invalid course details
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+        "409":
+          description: Course ID already exists
+  /admin/courses/{courseId}:
+    patch:
+      operationId: updateAdminCourse
+      tags: [admin]
+      summary: Edit a course
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/CourseId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminCourseUpdateInput"
+      responses:
+        "200":
+          description: Course updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCourse"
+        "400":
+          description: Invalid course details
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+        "404":
+          description: Course not found
+  /admin/courses/{courseId}/archive:
+    post:
+      operationId: archiveAdminCourse
+      tags: [admin]
+      summary: Remove a course from the active catalogue without deleting its history
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/CourseId"
+      responses:
+        "200":
+          description: Course archived
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCourse"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+        "404":
+          description: Course not found
+  /admin/team:
+    get:
+      operationId: listAdminTeam
+      tags: [admin]
+      summary: List administrators and authorized staff
+      responses:
+        "200":
+          description: Academy users with administration access
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTeamList"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Owner access required
+    post:
+      operationId: authorizeAdminTeamMember
+      tags: [admin]
+      summary: Grant administration access to an existing verified account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminTeamMemberInput"
+      responses:
+        "200":
+          description: Administration access granted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTeamMember"
+        "400":
+          description: Email is invalid or not verified
+        "401":
+          description: Sign-in required
+        "403":
+          description: Owner access required
+        "404":
+          description: The user must create an account before being authorized
+  /admin/team/{userId}:
+    delete:
+      operationId: revokeAdminTeamMember
+      tags: [admin]
+      summary: Revoke a collaborator's administration access
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Access revoked
+        "400":
+          description: The owner cannot be removed
+        "401":
+          description: Sign-in required
+        "403":
+          description: Owner access required
+        "404":
+          description: Authorized user not found
+  /auth/session:
+    get:
+      operationId: getAuthSession
+      tags: [auth]
+      summary: Current session (user or null)
+      responses:
+        "200":
+          description: Session state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSession"
+  /auth/sign-in:
+    post:
+      operationId: signIn
+      tags: [auth]
+      summary: Sign in with e-mail and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthSignInInput"
+      responses:
+        "200":
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSession"
+        "400":
+          description: Invalid input
+        "401":
+          description: Invalid credentials
+        "429":
+          description: Too many attempts
+  /auth/sign-up:
+    post:
+      operationId: signUp
+      tags: [auth]
+      summary: Create an account and sign in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthSignUpInput"
+      responses:
+        "201":
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSession"
+        "400":
+          description: Invalid input
+        "409":
+          description: E-mail already registered
+  /auth/sign-out:
+    post:
+      operationId: signOut
+      tags: [auth]
+      summary: End the current session
+      responses:
+        "204":
+          description: Signed out
+  /auth/password:
+    post:
+      operationId: changePassword
+      tags: [auth]
+      summary: Change the signed-in user's password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthPasswordChangeInput"
+      responses:
+        "204":
+          description: Password changed
+        "400":
+          description: Invalid input or wrong current password
+        "401":
+          description: Sign-in required
+  /admin/users:
+    get:
+      operationId: listAdminUsers
+      tags: [admin]
+      summary: List user accounts
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        "200":
+          description: User accounts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUserList"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+    post:
+      operationId: createAdminUser
+      tags: [admin]
+      summary: Create a user account with a temporary password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminUserCreateInput"
+      responses:
+        "201":
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUserWithPassword"
+        "400":
+          description: Invalid input
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+        "409":
+          description: E-mail already registered
+  /admin/users/{userId}:
+    patch:
+      operationId: updateAdminUser
+      tags: [admin]
+      summary: Update a user's name, roles and status
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminUserUpdateInput"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+        "400":
+          description: Invalid change
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+        "404":
+          description: User not found
+    delete:
+      operationId: deleteAdminUser
+      tags: [admin]
+      summary: Delete a user account
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+        "400":
+          description: The owner or yourself cannot be deleted
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+        "404":
+          description: User not found
+  /admin/users/{userId}/reset-password:
+    post:
+      operationId: resetAdminUserPassword
+      tags: [admin]
+      summary: Generate a new temporary password
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: New temporary password
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUserWithPassword"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+        "404":
+          description: User not found
+  /admin/newsletter:
+    get:
+      operationId: listAdminSubscribers
+      tags: [admin]
+      summary: List newsletter subscribers
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [all, active, unsubscribed]
+      responses:
+        "200":
+          description: Subscribers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSubscriberList"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+    post:
+      operationId: createAdminSubscriber
+      tags: [admin]
+      summary: Add a subscriber manually
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminSubscriberInput"
+      responses:
+        "201":
+          description: Subscriber added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSubscriber"
+        "400":
+          description: Invalid e-mail
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+        "409":
+          description: Already subscribed
+  /admin/newsletter/{id}:
+    patch:
+      operationId: updateAdminSubscriber
+      tags: [admin]
+      summary: Activate or unsubscribe a subscriber
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminSubscriberUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSubscriber"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteAdminSubscriber
+      tags: [admin]
+      summary: Delete a subscriber record
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+        "404":
+          description: Not found
+  /courses/{courseId}/photos:
+    get:
+      operationId: listCoursePhotos
+      tags: [public]
+      summary: List active gallery photos for a course
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 70
+      responses:
+        "200":
+          description: Course gallery photos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomGalleryPhotoList"
+  /admin/customers:
+    get:
+      operationId: listAdminCustomers
+      tags: [admin]
+      summary: Search course and room customers
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        "200":
+          description: Matching customers and recent transactions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCustomerList"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+  /admin/media:
+    get:
+      operationId: listAdminMedia
+      tags: [admin]
+      summary: List active media assets
+      responses:
+        "200":
+          description: Media library
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMediaList"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+    post:
+      operationId: createAdminMedia
+      tags: [admin]
+      summary: Register an uploaded image in the media library
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminMediaInput"
+      responses:
+        "201":
+          description: Media asset registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMedia"
+        "400":
+          description: Invalid upload metadata
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+  /homepage/banners:
+    get:
+      operationId: listHomepageBanners
+      tags: [public]
+      summary: List active images for the public home page banner
+      responses:
+        "200":
+          description: Public home page banner images in display order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeBannerList"
+  /admin/media/{id}:
+    patch:
+      operationId: updateAdminMedia
+      tags: [admin]
+      summary: Update the room and home banner associations of an active media asset
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminMediaUpdate"
+      responses:
+        "200":
+          description: Media asset updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMedia"
+        "400":
+          description: Invalid media identifier or room
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+        "404":
+          description: Active media asset not found
+    delete:
+      operationId: removeAdminMedia
+      tags: [admin]
+      summary: Remove an unused media asset from the library
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Media asset removed
+        "400":
+          description: Media asset is still used by a course
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+        "404":
+          description: Media asset not found
+  /admin/rooms/{roomId}/photos/order:
+    put:
+      operationId: setAdminRoomPhotoOrder
+      tags: [admin]
+      summary: Save the order of active photos in a room gallery
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/RoomId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomPhotoOrderInput"
+      responses:
+        "200":
+          description: Room gallery order saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomPhotoOrder"
+        "400":
+          description: Invalid or incomplete room photo order
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+        "404":
+          description: Room not found
+  /storage/uploads/request-url:
+    post:
+      operationId: requestAdminMediaUploadUrl
+      tags: [admin]
+      summary: Get a short-lived upload URL for an administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminUploadUrlInput"
+      responses:
+        "200":
+          description: Temporary upload URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUploadUrl"
+        "400":
+          description: Unsupported image type or file size
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+  /admin/agenda:
+    get:
+      operationId: getAdminAgenda
+      tags: [admin]
+      summary: List room reservations and blocked periods for one day
+      parameters:
+        - name: roomId
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/RoomId"
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2}$'
+      responses:
+        "200":
+          description: Reservations and blocked periods for the selected room and date
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAgenda"
+        "400":
+          description: Invalid room or date
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+  /admin/room-blocks:
+    get:
+      operationId: listAdminRoomBlocks
+      tags: [admin]
+      summary: List blocked periods for a room and date
+      parameters:
+        - name: roomId
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/RoomId"
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2}$'
+      responses:
+        "200":
+          description: Active blocked periods
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomAvailabilityBlockList"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+    post:
+      operationId: createAdminRoomBlock
+      tags: [admin]
+      summary: Block an available room period
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomAvailabilityBlockInput"
+      responses:
+        "201":
+          description: Period blocked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomAvailabilityBlock"
+        "400":
+          description: Invalid period
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+        "409":
+          description: Period conflicts with a reservation or existing block
+  /admin/room-blocks/{id}:
+    delete:
+      operationId: releaseAdminRoomBlock
+      tags: [admin]
+      summary: Release a previously blocked room period
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Period released
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+        "404":
+          description: Active block not found
+  /room-booking-settings:
+    get:
+      operationId: getRoomBookingSettings
+      tags: [rooms]
+      summary: Get current room booking prices and schedules for academy staff
+      responses:
+        "200":
+          description: Current editable booking rules and holiday dates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomBookingSettings"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Staff access required
+    put:
+      operationId: updateRoomBookingSettings
+      tags: [rooms]
+      summary: Replace room booking prices, schedules, and holiday dates
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomBookingSettingsUpdate"
+      responses:
+        "200":
+          description: Updated booking rules
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomBookingSettings"
+        "400":
+          description: Invalid booking settings
+        "401":
+          description: Sign-in required
+        "403":
+          description: Staff access required
+  /room-availability:
+    post:
+      operationId: checkRoomAvailability
+      tags: [rooms]
+      summary: Get available booking slots for a room and date
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomAvailabilityInput"
+      responses:
+        "200":
+          description: Available slots for the requested day
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomAvailability"
+        "400":
+          description: Invalid date, room, or booking period
+  /room-reservations:
+    get:
+      operationId: listRoomReservations
+      tags: [reservations]
+      summary: List room reservations for academy staff
+      parameters:
+        - name: roomId
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/RoomId"
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2}$'
+      responses:
+        "200":
+          description: Reservations for the selected room and date without tax identification numbers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomStaffReservationList"
+        "400":
+          description: Invalid room or date
+        "401":
+          description: Sign-in required
+        "403":
+          description: Staff access required
+    post:
+      operationId: createRoomReservation
+      tags: [reservations]
+      summary: Reserve an available room slot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomReservationInput"
+      responses:
+        "201":
+          description: Reservation created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomReservation"
+        "400":
+          description: Invalid reservation details
+        "409":
+          description: The selected slot is no longer available
+  /room-reservations/payment/{paymentId}:
+    get:
+      operationId: getRoomReservationPayment
+      tags: [reservations]
+      summary: Get the public payment status of a room reservation
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Payment status without personal data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomPayment"
+        "404":
+          description: Payment not found
+  /room-reservations/{id}/cancel:
+    patch:
+      operationId: cancelRoomReservation
+      tags: [reservations]
+      summary: Cancel a room reservation as academy staff
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Reservation cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomStaffReservation"
+        "400":
+          description: Invalid reservation identifier
+        "401":
+          description: Sign-in required
+        "403":
+          description: Staff access required
+        "404":
+          description: Reservation not found
+  /course-enrollments:
+    post:
+      operationId: createCourseEnrollment
+      tags: [course-enrollments]
+      summary: Create a course enrollment and payment reference
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourseEnrollmentInput"
+      responses:
+        "201":
+          description: Enrollment created with a pending payment reference
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseEnrollmentCheckout"
+        "400":
+          description: Invalid enrollment details
+        "502":
+          description: ProxyPay could not create the payment reference
+        "503":
+          description: Payment service is not configured
+  /course-enrollment-requests:
+    post:
+      operationId: createCourseEnrollmentRequest
+      tags: [course-enrollments]
+      summary: Send a course enrollment request to the Academy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourseEnrollmentRequestInput"
+      responses:
+        "201":
+          description: Request delivered to the Academy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseEnrollmentRequestResponse"
+        "400":
+          description: Invalid request details or missing privacy acknowledgement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseEnrollmentRequestError"
+        "502":
+          description: Request email could not be delivered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseEnrollmentRequestError"
+  /course-enrollments/{id}:
+    get:
+      operationId: getCourseEnrollmentStatus
+      tags: [course-enrollments]
+      summary: Get public payment status for an enrollment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Enrollment payment status without personal data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseEnrollmentStatus"
+        "404":
+          description: Enrollment not found
+  /course-enrollments/{id}/renew-reference:
+    post:
+      operationId: renewCourseEnrollmentReference
+      tags: [course-enrollments]
+      summary: Renew an expired course enrollment payment reference
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Replacement payment details without personal data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseEnrollmentCheckout"
+        "404":
+          description: Enrollment not found
+        "409":
+          description: Enrollment is not eligible for reference renewal
+        "429":
+          description: A recent renewal request is already in progress
+        "502":
+          description: ProxyPay could not create the replacement reference
+        "503":
+          description: Payment service is not configured
+  /course-enrollments/staff:
+    get:
+      operationId: listStaffCourseEnrollments
+      tags: [course-enrollments]
+      summary: Search course enrollments for authorized staff
+      parameters:
+        - name: courseId
+          in: query
+          schema:
+            $ref: "#/components/schemas/CourseId"
+        - name: paymentStatus
+          in: query
+          schema:
+            $ref: "#/components/schemas/CoursePaymentStatus"
+        - name: search
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        "200":
+          description: Filtered enrollment details and payment action history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffCourseEnrollmentList"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Staff access required
+  /course-enrollments/{id}/resolve:
+    post:
+      operationId: resolveStaffCourseEnrollment
+      tags: [course-enrollments]
+      summary: Record a staff decision for a payment exception
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveCourseEnrollmentPayment"
+      responses:
+        "200":
+          description: Payment exception resolved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffCourseEnrollment"
+        "400":
+          description: Invalid resolution
+        "401":
+          description: Sign-in required
+        "403":
+          description: Staff access required
+        "404":
+          description: Payment exception not found
+  /course-enrollments/{id}/retry-confirmation:
+    post:
+      operationId: retryStaffCourseEnrollmentConfirmation
+      tags: [course-enrollments]
+      summary: Retry a failed payment confirmation email
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Confirmation email retry recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffCourseEnrollment"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Staff access required
+        "404":
+          description: Enrollment or failed email not found
+        "409":
+          description: Confirmation email is not currently retryable
+        "502":
+          description: Confirmation email retry failed and was recorded
+  /proxypay/webhook:
+    post:
+      operationId: receiveProxyPayPayment
+      tags: [course-enrollments]
+      summary: Receive a signed ProxyPay payment notification
+      description: The signature is verified against the raw request body before processing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProxyPayPaymentEvent"
+      responses:
+        "200":
+          description: Payment notification processed
+        "400":
+          description: Invalid payment notification
+        "401":
+          description: Invalid ProxyPay signature
+        "500":
+          description: Payment confirmation email could not be sent
+  /auth/profile:
+    post:
+      operationId: syncAuthProfile
+      tags: [auth]
+      summary: Create or refresh the signed-in user's application profile
+      responses:
+        "200":
+          description: Synchronized application profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "401":
+          description: Authentication required
+    get:
+      operationId: getAuthProfile
+      tags: [auth]
+      summary: Get the signed-in user's application profile
+      responses:
+        "200":
+          description: Application profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "401":
+          description: Authentication required
+        "404":
+          description: Profile not synchronized yet
+  /newsletter-signups:
+    post:
+      operationId: subscribeToNewsletter
+      tags: [newsletter]
+      summary: Subscribe an email address to the newsletter
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewsletterSignupInput"
+      responses:
+        "201":
+          description: Signup saved and confirmation email sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewsletterSignupResponse"
+        "200":
+          description: Email address is already subscribed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewsletterSignupResponse"
+        "400":
+          description: Email address is invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewsletterSignupError"
+        "502":
+          description: Confirmation email could not be sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewsletterSignupError"
+  /newsletter-unsubscriptions:
+    post:
+      operationId: unsubscribeFromNewsletter
+      tags: [newsletter]
+      summary: Unsubscribe from the newsletter with an emailed token
+      description: The token is stored as a hash. Opening the email link does not unsubscribe; the recipient must confirm the request.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewsletterUnsubscribeInput"
+      responses:
+        "200":
+          description: Subscription is now inactive or was already inactive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewsletterUnsubscribeResponse"
+        "400":
+          description: Token is malformed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewsletterUnsubscribeError"
+        "404":
+          description: Token is unknown or has been superseded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewsletterUnsubscribeError"
+components:
+  schemas:
+    AcademyRole:
+      type: string
+      enum: [academy_admin, course_staff, room_staff]
+    AuthUser:
+      type: object
+      required: [id, email, firstName, lastName, emailVerified, isAdmin, isOwner, roles]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        firstName: { type: ["string", "null"] }
+        lastName: { type: ["string", "null"] }
+        emailVerified: { type: boolean }
+        isAdmin: { type: boolean }
+        isOwner: { type: boolean }
+        roles:
+          type: array
+          items: { $ref: "#/components/schemas/AcademyRole" }
+    AuthSession:
+      type: object
+      required: [user]
+      properties:
+        user:
+          oneOf:
+            - $ref: "#/components/schemas/AuthUser"
+            - type: "null"
+    AuthSignInInput:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 320 }
+        password: { type: string, minLength: 1, maxLength: 200 }
+    AuthSignUpInput:
+      type: object
+      required: [email, password, firstName, lastName]
+      properties:
+        email: { type: string, format: email, maxLength: 320 }
+        password: { type: string, minLength: 8, maxLength: 200 }
+        firstName: { type: string, minLength: 1, maxLength: 100 }
+        lastName: { type: string, minLength: 1, maxLength: 100 }
+    AuthPasswordChangeInput:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string, minLength: 1, maxLength: 200 }
+        newPassword: { type: string, minLength: 8, maxLength: 200 }
+    AdminUser:
+      type: object
+      required: [id, email, firstName, lastName, emailVerified, disabled, isOwner, roles, createdAt, lastSignInAt]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        firstName: { type: ["string", "null"] }
+        lastName: { type: ["string", "null"] }
+        emailVerified: { type: boolean }
+        disabled: { type: boolean }
+        isOwner: { type: boolean }
+        roles:
+          type: array
+          items: { $ref: "#/components/schemas/AcademyRole" }
+        createdAt: { type: string, format: date-time }
+        lastSignInAt: { type: ["string", "null"], format: date-time }
+    AdminUserList:
+      type: array
+      items: { $ref: "#/components/schemas/AdminUser" }
+    AdminUserWithPassword:
+      type: object
+      required: [user, temporaryPassword]
+      properties:
+        user: { $ref: "#/components/schemas/AdminUser" }
+        temporaryPassword: { type: string }
+    AdminUserCreateInput:
+      type: object
+      required: [email, firstName, lastName, roles]
+      properties:
+        email: { type: string, format: email, maxLength: 320 }
+        firstName: { type: string, minLength: 1, maxLength: 100 }
+        lastName: { type: string, minLength: 1, maxLength: 100 }
+        roles:
+          type: array
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/AcademyRole" }
+    AdminUserUpdateInput:
+      type: object
+      required: [firstName, lastName, roles, emailVerified, disabled]
+      properties:
+        firstName: { type: string, minLength: 1, maxLength: 100 }
+        lastName: { type: string, minLength: 1, maxLength: 100 }
+        roles:
+          type: array
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/AcademyRole" }
+        emailVerified: { type: boolean }
+        disabled: { type: boolean }
+    AdminSubscriber:
+      type: object
+      required: [id, email, active, confirmationSentAt, unsubscribedAt, createdAt]
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        active: { type: boolean }
+        confirmationSentAt: { type: ["string", "null"], format: date-time }
+        unsubscribedAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+    AdminSubscriberList:
+      type: array
+      items: { $ref: "#/components/schemas/AdminSubscriber" }
+    AdminSubscriberInput:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 320 }
+    AdminSubscriberUpdate:
+      type: object
+      required: [active]
+      properties:
+        active: { type: boolean }
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    NewsletterSignupInput:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 320
+    NewsletterSignupResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [confirmation_sent, already_subscribed]
+    NewsletterSignupError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          enum: [invalid_email, email_delivery_failed]
+    NewsletterUnsubscribeInput:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          minLength: 64
+          maxLength: 64
+          pattern: "^[a-f0-9]{64}$"
+    NewsletterUnsubscribeResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [unsubscribed, already_unsubscribed]
+    NewsletterUnsubscribeError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          enum: [invalid_unsubscribe_token]
+    UserProfile:
+      type: object
+      required: [id, email, firstName, lastName, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          description: Clerk user ID
+        email:
+          type: ["string", "null"]
+        firstName:
+          type: ["string", "null"]
+        lastName:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    RoomId:
+      type: string
+      enum: [sala-soba, sala-kilamba, sala-kudi, sala-ondjango, sala-kardia]
+    ReservationPeriod:
+      type: string
+      enum: [standard, after_hours, session, vigil]
+    Room:
+      type: object
+      required: [id, name, capacity, description, image, facilities, rateDetails]
+      properties:
+        id:
+          $ref: "#/components/schemas/RoomId"
+        name:
+          type: string
+        capacity:
+          type: integer
+        description:
+          type: string
+        image:
+          type: string
+        facilities:
+          type: array
+          items:
+            type: string
+        rateDetails:
+          type: array
+          items:
+            type: string
+    RoomGalleryPhoto:
+      type: object
+      required: [id, title, altText, url, sortOrder, contentType]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        altText:
+          type: string
+        url:
+          type: string
+        sortOrder:
+          type: integer
+        contentType:
+          type: string
+    RoomGalleryPhotoList:
+      type: array
+      items:
+        $ref: "#/components/schemas/RoomGalleryPhoto"
+    RoomBookingRules:
+      type: object
+      required: [standardStartTime, standardEndTime, standardMinimumHours, standardHourlyRate, standardShortStayHourlyRate, standardDiscountFromHours, afterHoursStartTime, afterHoursEndTime, afterHoursPriceKz, sessionMorningStartTime, sessionMorningEndTime, sessionAfternoonStartTime, sessionAfternoonEndTime, weekdaySessionPriceKz, holidaySessionPriceKz]
+      properties:
+        standardStartTime: { type: string, pattern: '^\d{2}:\d{2}$' }
+        standardEndTime: { type: string, pattern: '^\d{2}:\d{2}$' }
+        standardMinimumHours: { type: integer, minimum: 1, maximum: 9 }
+        standardHourlyRate: { type: integer, minimum: 1 }
+        standardShortStayHourlyRate: { type: integer, minimum: 1 }
+        standardDiscountFromHours: { type: integer, minimum: 1, maximum: 9 }
+        afterHoursStartTime: { type: string, pattern: '^\d{2}:\d{2}$' }
+        afterHoursEndTime: { type: string, pattern: '^\d{2}:\d{2}$' }
+        afterHoursPriceKz: { type: integer, minimum: 1 }
+        sessionMorningStartTime: { type: string, pattern: '^\d{2}:\d{2}$' }
+        sessionMorningEndTime: { type: string, pattern: '^\d{2}:\d{2}$' }
+        sessionAfternoonStartTime: { type: string, pattern: '^\d{2}:\d{2}$' }
+        sessionAfternoonEndTime: { type: string, pattern: '^\d{2}:\d{2}$' }
+        weekdaySessionPriceKz: { type: integer, minimum: 1 }
+        holidaySessionPriceKz: { type: integer, minimum: 1 }
+    RoomBookingSettings:
+      type: object
+      required: [roomRules, holidayDates]
+      properties:
+        roomRules:
+          type: object
+          required: [sala-soba, sala-kilamba, sala-kudi, sala-ondjango, sala-kardia]
+          properties:
+            sala-soba: { $ref: "#/components/schemas/RoomBookingRules" }
+            sala-kilamba: { $ref: "#/components/schemas/RoomBookingRules" }
+            sala-kudi: { $ref: "#/components/schemas/RoomBookingRules" }
+            sala-ondjango: { $ref: "#/components/schemas/RoomBookingRules" }
+            sala-kardia: { $ref: "#/components/schemas/RoomBookingRules" }
+        holidayDates:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2}$'
+    RoomBookingSettingsUpdate:
+      $ref: "#/components/schemas/RoomBookingSettings"
+    RoomList:
+      type: array
+      items:
+        $ref: "#/components/schemas/Room"
+    RoomSlot:
+      type: object
+      required: [id, startTime, endTime, durationMinutes, priceKz, period]
+      properties:
+        id:
+          type: string
+        startTime:
+          type: string
+        endTime:
+          type: string
+        durationMinutes:
+          type: integer
+        priceKz:
+          type: integer
+        period:
+          $ref: "#/components/schemas/ReservationPeriod"
+        endsNextDay:
+          type: boolean
+          description: True when the slot ends after midnight (vigil)
+    RoomAvailability:
+      type: object
+      required: [roomId, date, slots]
+      properties:
+        roomId:
+          $ref: "#/components/schemas/RoomId"
+        date:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          description: Calendar date in YYYY-MM-DD format
+        slots:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoomSlot"
+    RoomAvailabilityInput:
+      type: object
+      required: [roomId, date, period]
+      properties:
+        roomId:
+          $ref: "#/components/schemas/RoomId"
+        date:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          description: Calendar date in YYYY-MM-DD format
+        period:
+          $ref: "#/components/schemas/ReservationPeriod"
+        durationHours:
+          type: integer
+          minimum: 1
+          maximum: 10
+    RoomReservationInput:
+      type: object
+      required: [roomId, date, slotId, period, name, nif, phone]
+      properties:
+        roomId:
+          $ref: "#/components/schemas/RoomId"
+        date:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          description: Calendar date in YYYY-MM-DD format
+        slotId:
+          type: string
+        period:
+          $ref: "#/components/schemas/ReservationPeriod"
+        durationHours:
+          type: integer
+          minimum: 1
+          maximum: 10
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        company:
+          type: ["string", "null"]
+          maxLength: 160
+        nif:
+          type: string
+          minLength: 3
+          maxLength: 32
+        phone:
+          type: string
+          minLength: 6
+          maxLength: 30
+          description: Telefone/WhatsApp de contacto — a Academia confirma por aqui
+        email:
+          type: ["string", "null"]
+          maxLength: 320
+    RoomReservation:
+      type: object
+      required: [id, roomId, roomName, date, startTime, endTime, durationMinutes, priceKz, status]
+      properties:
+        id:
+          type: integer
+        roomId:
+          $ref: "#/components/schemas/RoomId"
+        roomName:
+          type: string
+        date:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          description: Calendar date in YYYY-MM-DD format
+        startTime:
+          type: string
+        endTime:
+          type: string
+        durationMinutes:
+          type: integer
+        priceKz:
+          type: integer
+        status:
+          type: string
+        endsNextDay:
+          type: boolean
+        payment:
+          $ref: "#/components/schemas/RoomPayment"
+    RoomPayment:
+      type: object
+      description: Referência Multicaixa (ProxyPay) do sinal de 50%; paga, a reserva é confirmada na Agenda.
+      required: [paymentId, entity, reference, amountKz, totalKz, status, expiresAt, reservationStatus]
+      properties:
+        paymentId:
+          type: string
+          format: uuid
+        entity:
+          type: string
+        reference:
+          type: string
+        amountKz:
+          type: integer
+        totalKz:
+          type: integer
+        status:
+          type: string
+          enum: [pending, paid, review_required, expired]
+        expiresAt:
+          type: string
+          format: date-time
+        reservationStatus:
+          type: string
+          enum: [pending, confirmed, review_required]
+    RoomStaffReservation:
+      type: object
+      required: [id, roomId, roomName, date, startTime, endTime, durationMinutes, priceKz, status, name, company, cancelledBy, cancelledAt]
+      properties:
+        id:
+          type: integer
+        roomId:
+          $ref: "#/components/schemas/RoomId"
+        roomName:
+          type: string
+        date:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+        startTime:
+          type: string
+        endTime:
+          type: string
+        durationMinutes:
+          type: integer
+        priceKz:
+          type: integer
+        status:
+          type: string
+          enum: [pending, confirmed, review_required, cancelled]
+        name:
+          type: string
+        company:
+          type: ["string", "null"]
+        cancelledBy:
+          type: ["string", "null"]
+          description: Staff member who cancelled the reservation, when the cancellation happened after audit tracking was added
+        cancelledAt:
+          type: ["string", "null"]
+          format: date-time
+    RoomStaffReservationList:
+      type: array
+      items:
+        $ref: "#/components/schemas/RoomStaffReservation"
+    AdminAccess:
+      type: object
+      required: [isAdmin, isOwner, email]
+      properties:
+        isAdmin:
+          type: boolean
+        isOwner:
+          type: boolean
+        email:
+          type: ["string", "null"]
+          format: email
+    AdminOverview:
+      type: object
+      required: [courses, openEnrollments, upcomingReservations, mediaAssets, users, subscribers]
+      properties:
+        users:
+          type: integer
+        subscribers:
+          type: integer
+        courses:
+          type: integer
+        openEnrollments:
+          type: integer
+        upcomingReservations:
+          type: integer
+        mediaAssets:
+          type: integer
+    AdminTeamMember:
+      type: object
+      required: [userId, email, firstName, lastName, isOwner, createdAt]
+      properties:
+        userId:
+          type: string
+        email:
+          type: string
+          format: email
+        firstName:
+          type: ["string", "null"]
+        lastName:
+          type: ["string", "null"]
+        isOwner:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    AdminTeamList:
+      type: array
+      items:
+        $ref: "#/components/schemas/AdminTeamMember"
+    AdminTeamMemberInput:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 320
+    AdminCourse:
+      type: object
+      required: [id, title, description, duration, priceKz, imageUrl, published, enrollmentOpen, createdAt, updatedAt]
+      properties:
+        id:
+          $ref: "#/components/schemas/CourseId"
+        title:
+          type: string
+        description:
+          type: string
+        duration:
+          type: string
+        priceKz:
+          type: integer
+        imageUrl:
+          type: string
+        published:
+          type: boolean
+        enrollmentOpen:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    AdminCourseList:
+      type: array
+      items:
+        $ref: "#/components/schemas/AdminCourse"
+    AdminCourseCreateInput:
+      type: object
+      required: [id, title, description, duration, priceKz, imageUrl, published, enrollmentOpen]
+      properties:
+        id:
+          type: string
+          minLength: 2
+          maxLength: 70
+          pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
+        title:
+          type: string
+          minLength: 2
+          maxLength: 160
+        description:
+          type: string
+          minLength: 5
+          maxLength: 2000
+        duration:
+          type: string
+          minLength: 2
+          maxLength: 100
+        priceKz:
+          type: integer
+          minimum: 1
+          maximum: 100000000
+        imageUrl:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        published:
+          type: boolean
+        enrollmentOpen:
+          type: boolean
+    AdminCourseUpdateInput:
+      type: object
+      required: [title, description, duration, priceKz, imageUrl, published, enrollmentOpen]
+      properties:
+        title:
+          type: string
+          minLength: 2
+          maxLength: 160
+        description:
+          type: string
+          minLength: 5
+          maxLength: 2000
+        duration:
+          type: string
+          minLength: 2
+          maxLength: 100
+        priceKz:
+          type: integer
+          minimum: 1
+          maximum: 100000000
+        imageUrl:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        published:
+          type: boolean
+        enrollmentOpen:
+          type: boolean
+    AdminCustomer:
+      type: object
+      required: [id, source, name, email, phone, company, taxId, item, date, status, amountKz]
+      properties:
+        id:
+          type: string
+        source:
+          type: string
+          enum: [course, room]
+        name:
+          type: string
+        email:
+          type: ["string", "null"]
+          format: email
+        phone:
+          type: ["string", "null"]
+        company:
+          type: ["string", "null"]
+        taxId:
+          type: ["string", "null"]
+        item:
+          type: string
+        date:
+          type: ["string", "null"]
+        status:
+          type: string
+        amountKz:
+          type: ["integer", "null"]
+    AdminCustomerList:
+      type: array
+      items:
+        $ref: "#/components/schemas/AdminCustomer"
+    AdminMedia:
+      type: object
+      required: [id, title, altText, objectPath, url, roomId, courseId, homeBanner, sortOrder, contentType, sizeBytes, createdAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        altText:
+          type: string
+        objectPath:
+          type: string
+        url:
+          type: string
+        roomId:
+          type: ["string", "null"]
+          enum: [sala-soba, sala-kilamba, sala-kudi, sala-ondjango, sala-kardia, null]
+        courseId:
+          type: ["string", "null"]
+          maxLength: 70
+        homeBanner:
+          type: boolean
+        sortOrder:
+          type: integer
+        contentType:
+          type: string
+        sizeBytes:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+    AdminMediaList:
+      type: array
+      items:
+        $ref: "#/components/schemas/AdminMedia"
+    HomeBanner:
+      type: object
+      required: [id, title, altText, url]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        altText:
+          type: string
+        url:
+          type: string
+    HomeBannerList:
+      type: array
+      items:
+        $ref: "#/components/schemas/HomeBanner"
+    AdminMediaInput:
+      type: object
+      required: [title, altText, objectPath, contentType, sizeBytes, homeBanner]
+      properties:
+        title:
+          type: string
+          minLength: 2
+          maxLength: 160
+        altText:
+          type: string
+          maxLength: 500
+        objectPath:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        contentType:
+          type: string
+          enum: [image/jpeg, image/png, image/webp, image/avif, video/mp4, video/webm, video/quicktime]
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 209715200
+        roomId:
+          type: ["string", "null"]
+          enum: [sala-soba, sala-kilamba, sala-kudi, sala-ondjango, sala-kardia, null]
+        courseId:
+          type: ["string", "null"]
+          maxLength: 70
+        homeBanner:
+          type: boolean
+    AdminMediaUpdate:
+      type: object
+      required: [roomId, homeBanner]
+      properties:
+        roomId:
+          type: ["string", "null"]
+          enum: [sala-soba, sala-kilamba, sala-kudi, sala-ondjango, sala-kardia, null]
+        courseId:
+          type: ["string", "null"]
+          maxLength: 70
+        homeBanner:
+          type: boolean
+    RoomPhotoOrderInput:
+      type: object
+      required: [photoIds]
+      properties:
+        photoIds:
+          type: array
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 1
+    RoomPhotoOrder:
+      type: object
+      required: [roomId, photoIds]
+      properties:
+        roomId:
+          $ref: "#/components/schemas/RoomId"
+        photoIds:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+    AdminUploadUrlInput:
+      type: object
+      required: [contentType, sizeBytes]
+      properties:
+        contentType:
+          type: string
+          enum: [image/jpeg, image/png, image/webp, image/avif, video/mp4, video/webm, video/quicktime]
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 209715200
+    AdminUploadUrl:
+      type: object
+      required: [uploadUrl, objectPath, expiresAt]
+      properties:
+        uploadUrl:
+          type: string
+          format: uri
+        objectPath:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    RoomAvailabilityBlock:
+      type: object
+      required: [id, roomId, date, startTime, endTime, reason, createdAt]
+      properties:
+        id:
+          type: integer
+        roomId:
+          $ref: "#/components/schemas/RoomId"
+        date:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+        startTime:
+          type: string
+          pattern: '^\d{2}:\d{2}$'
+        endTime:
+          type: string
+          pattern: '^\d{2}:\d{2}$'
+        reason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    RoomAvailabilityBlockList:
+      type: array
+      items:
+        $ref: "#/components/schemas/RoomAvailabilityBlock"
+    RoomAvailabilityBlockInput:
+      type: object
+      required: [roomId, date, startTime, endTime, reason]
+      properties:
+        roomId:
+          $ref: "#/components/schemas/RoomId"
+        date:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+        startTime:
+          type: string
+          pattern: '^\d{2}:\d{2}$'
+        endTime:
+          type: string
+          pattern: '^\d{2}:\d{2}$'
+        reason:
+          type: string
+          minLength: 2
+          maxLength: 300
+    AdminAgenda:
+      type: object
+      required: [roomId, date, reservations, blocks]
+      properties:
+        roomId:
+          $ref: "#/components/schemas/RoomId"
+        date:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+        reservations:
+          $ref: "#/components/schemas/RoomStaffReservationList"
+        blocks:
+          $ref: "#/components/schemas/RoomAvailabilityBlockList"
+    CourseId:
+      type: string
+      minLength: 2
+      maxLength: 70
+      pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
+    CourseEnrollmentRequestInput:
+      type: object
+      required: [courseId, fullName, phone, email, privacyAccepted]
+      properties:
+        courseId:
+          $ref: "#/components/schemas/CourseId"
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        phone:
+          type: string
+          minLength: 7
+          maxLength: 24
+          pattern: '^\+?[\d\s().-]+$'
+        email:
+          type: string
+          format: email
+          maxLength: 320
+        privacyAccepted:
+          type: boolean
+          enum: [true]
+    CourseEnrollmentRequestResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [received]
+    CourseEnrollmentRequestError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          enum: [invalid_request, email_delivery_failed]
+    CourseEnrollmentInput:
+      type: object
+      required:
+        - courseId
+        - fullName
+        - birthDate
+        - identityNumber
+        - nationality
+        - phone
+        - email
+        - address
+        - municipality
+        - province
+        - profession
+        - maritalStatus
+        - privacyAccepted
+      properties:
+        courseId:
+          $ref: "#/components/schemas/CourseId"
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 160
+        birthDate:
+          type: string
+          format: date
+        identityNumber:
+          type: string
+          minLength: 3
+          maxLength: 40
+        nationality:
+          type: string
+          minLength: 2
+          maxLength: 80
+        phone:
+          type: string
+          minLength: 6
+          maxLength: 40
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        address:
+          type: string
+          minLength: 3
+          maxLength: 240
+        municipality:
+          type: string
+          minLength: 2
+          maxLength: 100
+        province:
+          type: string
+          minLength: 2
+          maxLength: 100
+        profession:
+          type: string
+          minLength: 2
+          maxLength: 120
+        maritalStatus:
+          type: string
+          minLength: 2
+          maxLength: 40
+        privacyAccepted:
+          type: boolean
+          enum: [true]
+    CourseEnrollmentCheckout:
+      type: object
+      required:
+        - id
+        - courseId
+        - courseTitle
+        - amountKz
+        - paymentEntity
+        - paymentReference
+        - paymentStatus
+        - expiresAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        courseId:
+          $ref: "#/components/schemas/CourseId"
+        courseTitle:
+          type: string
+        amountKz:
+          type: integer
+        paymentEntity:
+          type: string
+        paymentReference:
+          type: string
+        paymentStatus:
+          $ref: "#/components/schemas/CoursePaymentStatus"
+        expiresAt:
+          type: string
+          format: date-time
+    CourseEnrollmentStatus:
+      allOf:
+        - $ref: "#/components/schemas/CourseEnrollmentCheckout"
+        - type: object
+          required:
+            - confirmationEmailStatus
+          properties:
+            confirmationEmailStatus:
+              type: string
+              enum: [pending, sent]
+            paidAt:
+              type: ["string", "null"]
+              format: date-time
+    ResolveCourseEnrollmentPayment:
+      type: object
+      required: [decision, note]
+      properties:
+        decision:
+          type: string
+          enum: [confirm_payment, reject_payment]
+        note:
+          type: string
+          minLength: 5
+          maxLength: 1000
+    StaffCourseEnrollment:
+      type: object
+      required: [id, courseId, courseTitle, fullName, birthDate, identityNumber, nationality, phone, email, address, municipality, province, profession, maritalStatus, amountKz, paymentEntity, paymentReference, paymentStatus, paymentTransactionId, paymentAmountKz, paidAt, expiresAt, confirmationEmailStatus, confirmationEmailSentAt, actions]
+      properties:
+        id:
+          type: string
+          format: uuid
+        courseId:
+          $ref: "#/components/schemas/CourseId"
+        courseTitle:
+          type: string
+        fullName:
+          type: string
+        birthDate:
+          type: string
+          format: date
+        identityNumber:
+          type: string
+        nationality:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+          format: email
+        address:
+          type: string
+        municipality:
+          type: string
+        province:
+          type: string
+        profession:
+          type: string
+        maritalStatus:
+          type: string
+        amountKz:
+          type: integer
+        paymentEntity:
+          type: string
+        paymentReference:
+          type: string
+        paymentStatus:
+          $ref: "#/components/schemas/CoursePaymentStatus"
+        paymentTransactionId:
+          type: ["string", "null"]
+        paymentAmountKz:
+          type: ["integer", "null"]
+        paidAt:
+          type: ["string", "null"]
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        confirmationEmailStatus:
+          type: string
+          enum: [pending, sending, sent, failed]
+        confirmationEmailSentAt:
+          type: ["string", "null"]
+          format: date-time
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/StaffCourseEnrollmentAction"
+    StaffCourseEnrollmentAction:
+      type: object
+      required: [id, actorUserId, actionType, paymentStatus, confirmationEmailStatus, note, createdAt]
+      properties:
+        id:
+          type: integer
+        actorUserId:
+          type: string
+        actionType:
+          type: string
+          enum: [payment_resolved, confirmation_retry]
+        paymentStatus:
+          type: ["string", "null"]
+          enum: [pending, paid, review_required, expired, null]
+        confirmationEmailStatus:
+          type: ["string", "null"]
+          enum: [pending, sending, sent, failed, null]
+        note:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+    StaffCourseEnrollmentList:
+      type: array
+      items:
+        $ref: "#/components/schemas/StaffCourseEnrollment"
+    CoursePaymentStatus:
+      type: string
+      enum: [pending, paid, review_required, expired]
+    ProxyPayPaymentEvent:
+      type: object
+      required: [transaction_id, reference_id, amount]
+      properties:
+        transaction_id:
+          type: integer
+        reference_id:
+          type: integer
+        amount:
+          type: string
+        terminal_type:
+          type: ["string", "null"]
+        terminal_transaction_id:
+          type: ["integer", "null"]

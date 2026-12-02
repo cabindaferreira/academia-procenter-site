@@ -1,0 +1,61 @@
+# academia.procenter.co.ao (antigo web.procenter.co.ao) — Academia Procenter (self-hosted, fora do Replit)
+name: web-procenter
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: academia
+      POSTGRES_USER: academia
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      TZ: Africa/Luanda
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    networks: [internal]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U academia -d academia"]
+      interval: 10s
+      retries: 5
+
+  app:
+    image: ${APP_IMAGE:-web-procenter:latest}
+    pull_policy: never
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://academia:${DB_PASSWORD}@db:5432/academia
+      TZ: Africa/Luanda
+    volumes:
+      - media:/data/media
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal, proxy]
+    restart: unless-stopped
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: deskcomm-proxy-net
+      traefik.http.routers.webprocenter.rule: Host(`web.procenter.co.ao`)
+      traefik.http.routers.webprocenter.entrypoints: websecure
+      traefik.http.routers.webprocenter.tls.certresolver: letsencryptresolver
+      traefik.http.routers.webprocenter.service: webprocenter
+      # domínio antigo: 301 para o principal, mantendo caminho e query
+      traefik.http.routers.webprocenter.middlewares: webprocenter-para-academia
+      traefik.http.middlewares.webprocenter-para-academia.redirectregex.regex: ^https?://web\.procenter\.co\.ao/(.*)
+      traefik.http.middlewares.webprocenter-para-academia.redirectregex.replacement: https://academia.procenter.co.ao/$${1}
+      traefik.http.middlewares.webprocenter-para-academia.redirectregex.permanent: "true"
+      traefik.http.services.webprocenter.loadbalancer.server.port: "3000"
+      # domínio principal; router separado para o certificado do domínio antigo não depender deste
+      traefik.http.routers.academia.rule: Host(`academia.procenter.co.ao`)
+      traefik.http.routers.academia.entrypoints: websecure
+      traefik.http.routers.academia.tls.certresolver: letsencryptresolver
+      traefik.http.routers.academia.service: webprocenter
+
+volumes:
+  db:
+  media:
+
+networks:
+  internal:
+  proxy:
+    external: true
+    name: deskcomm-proxy-net
